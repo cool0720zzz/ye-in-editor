@@ -183,6 +183,60 @@
   .vth .vtag{position:absolute;left:0;right:0;bottom:0;font-size:10px;text-align:center;background:rgba(0,0,0,.68);color:#cfd6e4;padding:1px 2px}
   .vbtns{display:flex;gap:10px;padding:10px 16px calc(14px + env(safe-area-inset-bottom,0))}
   .vbtns button{flex:1;font-size:14px;padding:13px 6px}
+  /* 글 카드 맥락 띠 — 어느 문서의 몇 번째 부분인지, 앞뒤에 뭐가 있는지 */
+  .ctx{background:rgba(196,148,255,.07);border:1px solid rgba(196,148,255,.28);border-radius:10px;
+    padding:9px 11px;margin-bottom:10px;font-size:12.5px;color:var(--dim)}
+  .ctxhead{color:var(--tx);font-size:13px;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+  .ctxhead b{color:#d9bfff}
+  .ctxpos{white-space:nowrap;color:var(--dim)}
+  .ctxsum{margin-top:4px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+  .ctxnav{display:flex;flex-direction:column;gap:4px;margin-top:7px}
+  .ctxnav button{background:none;border:0;padding:2px 0;text-align:left;font-size:12.5px;color:var(--dim);
+    border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .ctxnav button b{color:var(--accent);font-weight:700}
+  .btn-whole{margin-top:8px;width:100%;font-size:13.5px;font-weight:700;color:#d9bfff;
+    background:rgba(196,148,255,.1);border-color:rgba(196,148,255,.35);padding:9px 10px}
+  .card.flash{box-shadow:0 0 0 2px #c494ff}
+  /* 탭 위 '이 탭의 문서 목록' */
+  .doclist{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 12px;margin-bottom:14px}
+  .doclist summary{cursor:pointer;padding:11px 0;font-size:13.5px;font-weight:700;color:var(--tx);list-style:none}
+  .doclist summary::-webkit-details-marker{display:none}
+  .doclist summary::before{content:'▸ ';color:#c494ff}
+  .doclist[open] summary::before{content:'▾ '}
+  .dlrow{border-top:1px solid var(--line);padding:10px 0}
+  .dlt{font-size:14px;font-weight:700;color:var(--tx);word-break:keep-all;overflow-wrap:anywhere}
+  .dln{font-size:11.5px;color:var(--dim);font-weight:400;white-space:nowrap}
+  .dls{font-size:12.5px;color:var(--dim);margin-top:2px;line-height:1.5;overflow-wrap:anywhere;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .dlbtns{display:flex;gap:8px;margin-top:7px}
+  .dlbtns button{flex:1;font-size:12.5px;padding:7px 6px}
+  /* 문서 전체 보기 */
+  .docview{position:fixed;inset:0;z-index:45;background:var(--bg);display:none;flex-direction:column}
+  .docview.show{display:flex}
+  .dvhead{display:flex;align-items:center;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-top,0)/3);
+    border-bottom:1px solid var(--line);background:var(--panel)}
+  .dvhead .title{flex:1;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .dvbody{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:12px 14px calc(30px + env(safe-area-inset-bottom,0))}
+  .dvinner{max-width:760px;margin:0 auto}
+  .dvsum{font-size:13px;color:var(--dim);margin:0 0 10px;line-height:1.55;overflow-wrap:anywhere}
+  .dvtoc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 12px;margin-bottom:14px}
+  .dvtoc summary{cursor:pointer;padding:10px 0;font-size:13px;font-weight:700;color:var(--dim);list-style:none}
+  .dvtoc summary::-webkit-details-marker{display:none}
+  .dvtoc summary::before{content:'▸ ';color:#c494ff}
+  .dvtoc[open] summary::before{content:'▾ '}
+  .dvtoc ol{margin:0;padding:0 0 10px 22px;font-size:13.5px}
+  .dvtoc li{margin:5px 0}
+  .dvtoc a{color:var(--tx);text-decoration:none}
+  .dvtoc li.on a{color:#d9bfff;font-weight:700}
+  .dvsec{border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin-bottom:14px;background:var(--panel);
+    scroll-margin-top:8px}
+  .dvsec.on{border-color:#c494ff;box-shadow:0 0 0 1px rgba(196,148,255,.45);background:#1b1726}
+  .dvsechead{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  .dvno{font-size:11.5px;font-weight:800;color:var(--dim);background:var(--panel2);border-radius:6px;padding:2px 7px}
+  .dvsechead h2{margin:0;font-size:16.5px;line-height:1.4;flex:1;min-width:60%;overflow-wrap:anywhere}
+  .dvhere{font-size:11.5px;font-weight:800;color:#c494ff;background:rgba(196,148,255,.16);border-radius:6px;padding:2px 8px;white-space:nowrap}
+  .dvgo{margin-top:8px;width:100%;font-size:13px;padding:8px}
   @media (min-width:900px){ .wrap{padding-top:20px} .title{font-size:17px} }
 </style>
 </head>
@@ -234,6 +288,15 @@
     <button id="vPick" class="btn-confirm">✅ 이 판으로 승인</button>
     <button id="vRework">✏️ 이 판 기준으로 수정</button>
   </div>
+</div>
+
+<!-- 문서 전체 보기 — 같은 문서의 모든 부분을 순서대로 이어서, 지금 카드 부분은 강조 -->
+<div id="docview" class="docview" role="dialog" aria-modal="true" aria-labelledby="dvTitle">
+  <div class="dvhead">
+    <span class="title" id="dvTitle"></span>
+    <button class="btn-sm" id="dvClose">✕ 닫기</button>
+  </div>
+  <div class="dvbody" id="dvBody"><div class="dvinner" id="dvInner"></div></div>
 </div>
 
 <div id="toast" class="toast"></div>
@@ -494,7 +557,7 @@ function renderProgress(){
 }
 function selectSec(sec){
   curSec=sec; localStorage.setItem('oad_tab',sec);
-  document.querySelectorAll('#list .card').forEach(c=>c.classList.toggle('hide', c.dataset.sec!==sec));
+  document.querySelectorAll('#list .card, #list .doclist').forEach(c=>c.classList.toggle('hide', c.dataset.sec!==sec));
   const any=items.some(it=>(it.section||'decision')===sec);
   $('#secEmpty').classList.toggle('hide', any);
   renderProgress();
@@ -537,9 +600,131 @@ function render(){
   io = ('IntersectionObserver' in window) ? new IntersectionObserver(ents=>{
     ents.forEach(en=>{ if(en.isIntersecting){ io.unobserve(en.target); en.target._load&&en.target._load(); } });
   },{rootMargin:'600px 0px'}) : null;
+  SECTIONS.forEach(([k])=>{ const dl=docListEl(k); if(dl) list.appendChild(dl); });
   items.forEach(it=>list.appendChild(makeCard(it)));
   selectSec(curSec);
 }
+
+/* ── 문서 맥락 ─────────────────────────────────────────────────────────
+   글 카드는 긴 문서를 '## ' 단위로 자른 한 부분이에요. 카드만 봐서는 앞뒤를 모르니
+   manifest 의 doc_summary · doc_index · doc_total · prev_title · next_title 로 맥락을 보여 줘요.
+   (예전 manifest 처럼 필드가 없으면 그 줄만 조용히 빠져요) */
+const docKey=it=>it.source||(it.group?'g:'+it.group:'')||'';
+function docSiblings(it){
+  const k=docKey(it); if(!k||(it.type||'image')!=='doc') return [it];
+  return items.filter(x=>(x.type||'image')==='doc'&&docKey(x)===k);
+}
+function cardEl(id){ return document.querySelector(`#list .card[data-id="${(window.CSS&&CSS.escape)?CSS.escape(id):id}"]`); }
+function goCard(id){
+  const card=cardEl(id); if(!card) return;
+  if(card.dataset.sec!==curSec) selectSec(card.dataset.sec);
+  card.scrollIntoView({block:'start'});
+  window.scrollBy(0,-((document.querySelector('header')||{}).offsetHeight||0)-8);
+  card.classList.add('flash'); setTimeout(()=>card.classList.remove('flash'),1400);
+}
+function ctxHtml(it){
+  if((it.type||'image')!=='doc') return '';
+  const sibs=docSiblings(it), i=sibs.indexOf(it);
+  const hasPos=it.doc_index&&it.doc_total;
+  if(!hasPos && !it.doc_summary && !it.prev_title && !it.next_title && sibs.length<2) return '';
+  const prev=i>0?sibs[i-1]:null, next=i>=0&&i<sibs.length-1?sibs[i+1]:null;
+  return `<div class="ctx">
+      <div class="ctxhead">📄 ${it.group?`<b>${esc(it.group)}</b>`:''}${hasPos?` <span class="ctxpos">· ${esc(it.doc_index)}/${esc(it.doc_total)} 번째 부분</span>`:''}</div>
+      ${it.doc_summary?`<div class="ctxsum">${esc(it.doc_summary)}</div>`:''}
+      ${it.prev_title||it.next_title?`<div class="ctxnav">
+        ${it.prev_title?`<button type="button" class="ctxprev" ${prev?`data-goto="${esc(prev.id)}"`:''}>◀ 앞: <b>${esc(it.prev_title)}</b></button>`:''}
+        ${it.next_title?`<button type="button" class="ctxnext" ${next?`data-goto="${esc(next.id)}"`:''}>▶ 뒤: <b>${esc(it.next_title)}</b></button>`:''}
+      </div>`:''}
+      ${sibs.length>1?`<button type="button" class="btn-whole">📖 문서 전체 보기 (${sibs.length}부분)</button>`:''}
+    </div>`;
+}
+/* 탭 맨 위 — 이 탭에 있는 글 문서 목록 (접어 둠) */
+function docListEl(sec){
+  const docs=[], seen=new Map();
+  items.forEach(it=>{
+    if((it.section||'decision')!==sec || (it.type||'image')!=='doc') return;
+    const k=docKey(it)||it.id;
+    if(!seen.has(k)){ const d={key:k, first:it, n:0, title:it.group||it.title||it.id, summary:''}; seen.set(k,d); docs.push(d); }
+    const d=seen.get(k); d.n++; if(!d.summary&&it.doc_summary) d.summary=it.doc_summary;
+  });
+  if(!docs.length) return null;
+  const el=document.createElement('details'); el.className='doclist'; el.dataset.sec=sec;
+  el.innerHTML=`<summary>📚 이 탭의 문서 ${docs.length}개 — 눌러서 목록 보기</summary>`
+    + docs.map((d,i)=>`<div class="dlrow">
+        <div class="dlt">${esc(d.title)} <span class="dln">· ${d.n}부분</span></div>
+        ${d.summary?`<div class="dls">${esc(d.summary)}</div>`:''}
+        <div class="dlbtns">
+          <button type="button" class="btn-sm" data-dlgo="${i}">↓ 첫 부분으로</button>
+          ${d.n>1?`<button type="button" class="btn-sm" data-dlall="${i}">📖 전체 보기</button>`:''}
+        </div>
+      </div>`).join('');
+  el.addEventListener('click',e=>{
+    const b=e.target.closest('button'); if(!b) return;
+    if(b.dataset.dlgo!=null) goCard(docs[+b.dataset.dlgo].first.id);
+    else if(b.dataset.dlall!=null) openDocView(docs[+b.dataset.dlall].first, false);
+  });
+  return el;
+}
+
+/* ── 문서 전체 보기 ────────────────────────────────────────────────── */
+let dvToken=0;
+async function mapLimit(arr,n,fn){
+  const out=new Array(arr.length); let k=0;
+  await Promise.all(Array.from({length:Math.min(n,arr.length)},async()=>{
+    while(k<arr.length){ const i=k++; out[i]=await fn(arr[i],i); }
+  }));
+  return out;
+}
+async function openDocView(it, highlight=true){
+  const sibs=docSiblings(it), my=++dvToken;
+  const title=it.group||it.title||it.id;
+  $('#dvTitle').textContent='📖 '+title;
+  const inner=$('#dvInner');
+  inner.innerHTML=`<div class="dvsum">불러오는 중… 0/${sibs.length}</div>`;
+  $('#docview').classList.add('show'); document.body.style.overflow='hidden';
+  if(!(history.state&&history.state.dv)) history.pushState({dv:1},'');
+  let done=0;
+  const texts=await mapLimit(sibs,6,async s=>{
+    let r;
+    try{ r={ok:true,text:s.doc?await ghText(s.doc,curVer(s)):''}; }
+    catch(e){ r={ok:false,err:e.message}; }
+    done++; if(my===dvToken){ const p=inner.querySelector('.dvsum'); if(p&&!inner.querySelector('.dvsec')) p.textContent=`불러오는 중… ${done}/${sibs.length}`; }
+    return r;
+  });
+  if(my!==dvToken || !$('#docview').classList.contains('show')) return;
+  const summary=sibs.map(s=>s.doc_summary).find(Boolean)||'';
+  const n=sibs.length;
+  inner.innerHTML=
+      (summary?`<p class="dvsum">${esc(summary)}</p>`:'')
+    + `<details class="dvtoc"><summary>차례 — ${n}부분</summary><ol>${sibs.map((s,i)=>
+        `<li class="${highlight&&s===it?'on':''}"><a href="#" data-sec-i="${i}">${esc(s.title||s.id)}</a></li>`).join('')}</ol></details>`
+    + sibs.map((s,i)=>{
+        const r=texts[i], on=highlight&&s===it;
+        const body=!r.ok ? `<p style="color:var(--err)">⚠️ 이 부분을 못 불러왔어요 (${esc(r.err)})</p>`
+          : (r.text.trim()?mdToHtml(r.text):'<p style="color:var(--dim)">(본문이 비어 있어요)</p>');
+        return `<section class="dvsec${on?' on':''}" data-i="${i}">
+          <div class="dvsechead"><span class="dvno">${i+1}/${n}</span><h2>${esc(s.title||s.id)}</h2>${on?'<span class="dvhere">👉 지금 보던 부분</span>':''}</div>
+          <div class="docbody">${body}</div>
+          ${on?'':`<button type="button" class="btn-sm dvgo" data-goto="${esc(s.id)}">이 부분 카드로 가서 의견 남기기</button>`}
+        </section>`;
+      }).join('');
+  inner.querySelectorAll('.dvtoc a').forEach(a=>a.onclick=e=>{
+    e.preventDefault(); const sec=inner.querySelector(`.dvsec[data-i="${a.dataset.secI}"]`); if(sec) sec.scrollIntoView({block:'start'}); });
+  inner.querySelectorAll('.dvgo').forEach(b=>b.onclick=()=>{ closeDocView(); setTimeout(()=>goCard(b.dataset.goto),30); });
+  const target=highlight?inner.querySelector('.dvsec.on'):null;
+  $('#dvBody').scrollTop=0;
+  if(target) requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
+}
+function closeDocView(fromPop){
+  if(!$('#docview').classList.contains('show')) return;
+  dvToken++;
+  $('#docview').classList.remove('show'); document.body.style.overflow='';
+  if(!fromPop && history.state&&history.state.dv) history.back();
+}
+$('#dvClose').onclick=()=>closeDocView();
+if('scrollRestoration' in history) history.scrollRestoration='manual';   // 닫을 때 스크롤이 튀지 않게
+window.addEventListener('popstate',()=>closeDocView(true));   // 폰 '뒤로' 버튼 = 닫기
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeDocView(); });
 function histHtml(c){
   const hist=(c.history||[]).filter(h=>h.choice||(h.notes||'').trim());
   if(!hist.length) return '';
@@ -559,6 +744,7 @@ function makeCard(it){
   const type=it.type||'image', bg=TYPE_BADGE[type]||['b-img',type];
   const hist=(c.history||[]).filter(h=>h.choice||(h.notes||'').trim());
   const vars=it.variants||[];
+  const ctx=ctxHtml(it);
   const card=document.createElement('div'); card.className='card';
   card.dataset.sec=it.section||'decision'; card.dataset.id=it.id;
   const mediaHtml = type==='doc' ? ''
@@ -575,7 +761,7 @@ function makeCard(it){
   card.innerHTML=`
     ${mediaHtml}
     <div class="body">
-      ${it.group?`<div class="group">${esc(it.group)}</div>`:''}
+      ${ctx || (it.group?`<div class="group">${esc(it.group)}</div>`:'')}
       <div class="row1">
         <span class="badge ${bg[0]}">${bg[1]}</span>
         <span class="title">${esc(it.title||it.id)}</span>
@@ -606,6 +792,8 @@ function makeCard(it){
   card._load=()=>loadCardMedia(card,it);
   if(io) io.observe(card); else card._load();
 
+  card.querySelectorAll('.ctx [data-goto]').forEach(b=>b.onclick=()=>goCard(b.dataset.goto));
+  const whole=card.querySelector('.btn-whole'); if(whole) whole.onclick=()=>openDocView(it);
   const touch=id=>{ const x=choices[id]||{}; x.confirmed=false; x.committed=false; choices[id]=x; };
   card.querySelector('.choices').addEventListener('click',e=>{
     const b=e.target.closest('button'); if(!b) return;
