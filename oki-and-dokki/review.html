@@ -57,7 +57,7 @@
   textarea{resize:vertical;line-height:1.6;min-height:76px;font-size:15px}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
     overflow:hidden;margin-bottom:16px;transition:border-color .15s,box-shadow .15s}
-  /* 카드 테두리로 상태를 한눈에 — 주황=아직 확정 안 함, 파랑=확정 저장됨, 초록=작업 시작 지시됨 */
+  /* 카드 테두리로 상태를 한눈에 — 주황=임시저장(확정 전), 파랑=확정됨(클로드가 읽어요), 초록=작업 시작됨 */
   .card.c-pending{border-color:rgba(251,191,36,.6);box-shadow:0 0 0 1px rgba(251,191,36,.22)}
   .card.c-confirmed{border-color:rgba(122,162,255,.55)}
   .card.c-committed{border-color:rgba(74,222,128,.5)}
@@ -237,6 +237,30 @@
   .dvsechead h2{margin:0;font-size:16.5px;line-height:1.4;flex:1;min-width:60%;overflow-wrap:anywhere}
   .dvhere{font-size:11.5px;font-weight:800;color:#c494ff;background:rgba(196,148,255,.16);border-radius:6px;padding:2px 8px;white-space:nowrap}
   .dvgo{margin-top:8px;width:100%;font-size:13px;padding:8px}
+  /* 자동 정리 묶음 — 안 본 카드 / 임시저장 / 수정 요청 / 승인 완료 / 보류 */
+  .zone{margin-bottom:16px}
+  .zone.zempty{display:none}
+  .zhead{font-size:14px;font-weight:800;color:var(--tx);padding:2px 2px 10px}
+  .zn{font-weight:800}
+  /* 묶음 테두리만큼 카드가 좁아지지 않게 옆으로 살짝 넓혀요 (375px 에서 버튼 글자 안 꺾이게) */
+  .z-pending{border:2px dashed var(--warn);border-radius:16px;padding:10px 10px 2px;margin:0 -11px 16px;
+    background:repeating-linear-gradient(135deg,rgba(251,191,36,.07) 0 12px,rgba(251,191,36,0) 12px 24px)}
+  .z-pending .zhead{color:var(--warn);padding-bottom:4px}
+  .znote{font-size:12.5px;color:var(--warn);font-weight:600;line-height:1.5;margin:0 2px 10px;word-break:keep-all;overflow-wrap:anywhere}
+  details.zfold{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 10px;margin:0 -11px 16px}
+  details.zfold>summary{cursor:pointer;padding:12px 4px;font-size:14px;font-weight:800;list-style:none}
+  details.zfold>summary::-webkit-details-marker{display:none}
+  details.zfold>summary::before{content:'▸ '}
+  details.zfold[open]>summary::before{content:'▾ '}
+  details.zfold[open]>summary{border-bottom:1px solid var(--line);margin-bottom:12px}
+  .zsub{display:block;font-size:12px;font-weight:400;color:var(--dim);margin-top:2px;word-break:keep-all;overflow-wrap:anywhere}
+  .z-rework>summary{color:var(--err)} .z-approve>summary{color:var(--ok)} .z-hold>summary{color:var(--warn)}
+  .zone.bump{box-shadow:0 0 0 2px var(--accent);transition:box-shadow .2s}
+  /* 임시저장 카드 맨 위 띠 */
+  .ribbon{background:repeating-linear-gradient(135deg,#fbbf24 0 12px,#f59e0b 12px 24px);color:#1a1200;
+    font-size:13px;font-weight:800;padding:7px 12px;text-align:center;word-break:keep-all;overflow-wrap:anywhere}
+  .barinfo .golink{color:var(--accent);text-decoration:underline;cursor:pointer;white-space:nowrap}
+  .barinfo b{cursor:pointer}
   @media (min-width:900px){ .wrap{padding-top:20px} .title{font-size:17px} }
 </style>
 </head>
@@ -519,12 +543,20 @@ function normalize(wasCommitted){
     choices[id]=c;
   });
 }
-/* 카드 상태 = 내 입력이 어디까지 갔는지 */
+/* 카드 상태 = 내 입력이 어디까지 갔는지
+   임시저장(확정 전) → 확정됨(여기부터 클로드가 읽어요) → 작업 시작됨(덤) */
 function stateOf(c){
   if(!c || (!c.choice && !(c.notes||'').trim())) return null;
-  if(c.committed)  return ['committed','🚀 작업 지시됨'];
-  if(c.confirmed)  return ['confirmed','✔ 확정 저장됨'];
-  return ['pending','✏️ 확정 안 됨'];
+  if(c.committed)  return ['committed','🚀 작업 시작됨'];
+  if(c.confirmed)  return ['confirmed','✔ 확정됨'];
+  return ['pending','✏️ 임시저장 (확정 전)'];
+}
+/* 카드가 들어갈 묶음 — 안 본 것 / 임시저장 / 수정 요청 / 승인 완료 / 보류 */
+function zoneOf(c){
+  const st=stateOf(c);
+  if(!st) return 'new';
+  if(st[0]==='pending' || !['approve','rework','hold'].includes(c.choice)) return 'pending';
+  return c.choice;
 }
 /* 섹션별 진행 현황 (승인 / 수정 / 보류 / 미검토) */
 function countSec(sec){
@@ -557,7 +589,7 @@ function renderProgress(){
 }
 function selectSec(sec){
   curSec=sec; localStorage.setItem('oad_tab',sec);
-  document.querySelectorAll('#list .card, #list .doclist').forEach(c=>c.classList.toggle('hide', c.dataset.sec!==sec));
+  document.querySelectorAll('#list .card, #list .doclist, #list .zone').forEach(c=>c.classList.toggle('hide', c.dataset.sec!==sec));
   const any=items.some(it=>(it.section||'decision')===sec);
   $('#secEmpty').classList.toggle('hide', any);
   renderProgress();
@@ -570,6 +602,7 @@ function refreshCard(card,id){
   const badge=card.querySelector('.mystate');
   badge.className='mystate'+(st?' ms-'+st[0]:'');
   badge.textContent=st?st[1]:'';
+  card.querySelector('.ribbon').classList.toggle('hide', !st || st[0]!=='pending');
   card.querySelectorAll('.choices button').forEach(x=>x.className = x.dataset.ch===c.choice ? 'sel-'+c.choice : '');
   const btn=card.querySelector('.cardsave .btn-confirm'), hint=card.querySelector('.cardhint');
   const has=!!c.choice;
@@ -578,9 +611,9 @@ function refreshCard(card,id){
   btn.textContent = (has && c.confirmed) ? '✔ 확정됨' : '✔ 이 항목 확정';
   const tgt=c.variant&&c.variant!=='current'?`🎯 ${verName(c.variant)} 대상 · `:'';
   hint.textContent = tgt + (!has ? '위에서 하나 고르면 확정할 수 있어요'
-    : c.committed ? '작업 지시가 들어갔어요'
-    : c.confirmed ? '저장됐어요 — 아래 [작업 시작]을 누르면 진행해요'
-    : '아직 확정 전이에요 — 이 버튼을 눌러 주세요');
+    : c.committed ? '작업 시작까지 눌렀어요 — 클로드가 읽어요'
+    : c.confirmed ? '확정됐어요 — 클로드가 읽어요'
+    : '아직 확정 전이에요 — 이 버튼을 눌러야 클로드에게 전달돼요');
   updateBar(); renderProgress();
 }
 
@@ -600,10 +633,94 @@ function render(){
   io = ('IntersectionObserver' in window) ? new IntersectionObserver(ents=>{
     ents.forEach(en=>{ if(en.isIntersecting){ io.unobserve(en.target); en.target._load&&en.target._load(); } });
   },{rootMargin:'600px 0px'}) : null;
-  SECTIONS.forEach(([k])=>{ const dl=docListEl(k); if(dl) list.appendChild(dl); });
-  items.forEach(it=>list.appendChild(makeCard(it)));
+  SECTIONS.forEach(([k])=>{
+    const dl=docListEl(k); if(dl) list.appendChild(dl);
+    ZONES.forEach(z=>list.appendChild(zoneEl(k,z)));
+  });
+  items.forEach((it,i)=>{
+    const card=makeCard(it); card.dataset.idx=i;
+    zoneBody(card.dataset.sec, zoneOf(choices[it.id])).appendChild(card);
+  });
+  updateZones();
   selectSec(curSec);
 }
+
+/* ── 자동 정리 묶음 ───────────────────────────────────────────────────
+   탭마다: 🆕 안 본 카드 → ✏️ 임시저장(확정 전) → ✎ 수정 요청 · ✅ 승인 완료 · ⏸ 보류(접어 둠)
+   버튼을 고르기만 하면 카드는 제자리(주황 띠만 붙어요). 확정할 때 묶음으로 옮겨요.
+   (확정 버튼 · 전체 저장 · 작업 시작 · 페이지 새로 열기) — 메모 쓰는 중에 카드가 튀지 않게 */
+const ZONES=[
+  {k:'new',     t:'🆕 아직 안 본 카드'},
+  {k:'pending', t:'✏️ 임시저장 — 아직 확정 안 됨', note:'카드의 [✔ 이 항목 확정] 또는 아래 [💾 전체 저장]을 눌러야 클로드에게 전달돼요.'},
+  {k:'rework',  t:'✎ 수정 요청', sub:'클로드가 고치는 중 — 새 판이 오면 위로 올라와요', fold:true},
+  {k:'approve', t:'✅ 승인 완료', sub:'눌러서 펼치면 마음을 바꿀 수 있어요', fold:true},
+  {k:'hold',    t:'⏸ 보류', sub:'눌러서 펼치면 마음을 바꿀 수 있어요', fold:true},
+];
+const ZONE_NAME={approve:'✅ 승인 완료', rework:'✎ 수정 요청', hold:'⏸ 보류'};
+function zoneEl(sec,z){
+  const el=document.createElement(z.fold?'details':'section');
+  el.className=`zone z-${z.k}${z.fold?' zfold':''}`; el.dataset.sec=sec; el.dataset.zone=z.k;
+  const head=`${esc(z.t)} (<span class="zn">0</span>)`;
+  el.innerHTML = z.fold
+    ? `<summary>${head}${z.sub?`<span class="zsub">${esc(z.sub)}</span>`:''}</summary><div class="zbody"></div>`
+    : `<div class="zhead">${head}</div>${z.note?`<div class="znote">${esc(z.note)}</div>`:''}<div class="zbody"></div>`;
+  // 접힌 묶음을 펼치면 안에 있는 카드 그림·글을 그때 받아와요
+  if(z.fold) el.addEventListener('toggle',()=>{
+    if(!el.open) return;
+    el.querySelectorAll('.card').forEach(cd=>{ if(cd._loaded) return;
+      if(io){ io.unobserve(cd); io.observe(cd); } else cd._load(); });
+  });
+  return el;
+}
+function zoneBody(sec,k){ return document.querySelector(`#list .zone[data-sec="${sec}"][data-zone="${k}"] .zbody`); }
+function updateZones(){
+  document.querySelectorAll('#list .zone').forEach(z=>{
+    const n=z.querySelectorAll('.zbody > .card').length;
+    z.querySelector('.zn').textContent=n;
+    z.classList.toggle('zempty', !n);
+  });
+}
+/* 카드 1장을 지금 상태에 맞는 묶음으로 (manifest 순서 유지). 옮겼으면 새 묶음 이름을 돌려줘요 */
+function placeCard(card){
+  const k=zoneOf(choices[card.dataset.id]);
+  const body=zoneBody(card.dataset.sec,k); if(!body) return null;
+  if(card.parentElement===body) return null;
+  const idx=+card.dataset.idx;
+  const after=[...body.children].find(x=>+x.dataset.idx>idx);
+  body.insertBefore(card, after||null);
+  updateZones();
+  return k;
+}
+/* 전체 정리 — [💾 전체 저장] 뒤에 */
+function arrange(){
+  [...document.querySelectorAll('#list .card')].sort((a,b)=>a.dataset.idx-b.dataset.idx).forEach(cd=>{
+    const body=zoneBody(cd.dataset.sec, zoneOf(choices[cd.dataset.id]));
+    if(body) body.appendChild(cd);
+  });
+  updateZones();
+}
+function bumpZone(card){
+  const z=card.closest('.zone'); if(!z) return;
+  z.classList.add('bump'); setTimeout(()=>z.classList.remove('bump'),1400);
+}
+/* 하단 '확정 안 한 항목 N개' 누르면 → 지금 탭(없으면 다른 탭)의 확정 안 한 카드로 */
+function goPending(){
+  const isP=c=>c&&c.choice&&!c.confirmed;
+  const order=[curSec,...SECTIONS.map(s=>s[0]).filter(k=>k!==curSec)];
+  for(const sec of order){
+    const card=[...document.querySelectorAll(`#list .card[data-sec="${sec}"]`)].find(cd=>isP(choices[cd.dataset.id]));
+    if(!card) continue;
+    const z=card.closest('.zone');
+    if(z && z.dataset.zone==='pending'){
+      if(sec!==curSec) selectSec(sec);
+      z.scrollIntoView({block:'start'});
+      window.scrollBy(0,-((document.querySelector('header')||{}).offsetHeight||0)-8);
+      bumpZone(card);
+    } else goCard(card.dataset.id);
+    return;
+  }
+}
+$('#barinfo').addEventListener('click',e=>{ if(e.target.closest('b, .golink')) goPending(); });
 
 /* ── 문서 맥락 ─────────────────────────────────────────────────────────
    글 카드는 긴 문서를 '## ' 단위로 자른 한 부분이에요. 카드만 봐서는 앞뒤를 모르니
@@ -618,6 +735,7 @@ function cardEl(id){ return document.querySelector(`#list .card[data-id="${(wind
 function goCard(id){
   const card=cardEl(id); if(!card) return;
   if(card.dataset.sec!==curSec) selectSec(card.dataset.sec);
+  const fold=card.closest('details.zone'); if(fold && !fold.open) fold.open=true;   // 접힌 묶음 안이면 펼쳐요
   card.scrollIntoView({block:'start'});
   window.scrollBy(0,-((document.querySelector('header')||{}).offsetHeight||0)-8);
   card.classList.add('flash'); setTimeout(()=>card.classList.remove('flash'),1400);
@@ -759,6 +877,7 @@ function makeCard(it){
           <div class="vbtnrow">${vars.slice().reverse().map(v=>`<button class="btn-sm" data-doc="${esc(v.doc||'')}" data-vid="${esc(v.vid||'')}">${esc(verName(v.vid))}${v.created?' · '+esc(String(v.created).slice(5)):''}</button>`).join('')}</div>
           <div class="oldbox docbody"></div></details>`:''}`;
   card.innerHTML=`
+    <div class="ribbon hide">✏️ 임시저장 · 확정 전 — 클로드가 아직 못 봐요</div>
     ${mediaHtml}
     <div class="body">
       ${ctx || (it.group?`<div class="group">${esc(it.group)}</div>`:'')}
@@ -789,7 +908,7 @@ function makeCard(it){
     </div>`;
 
   /* 화면에 가까워지면 그때 그림·글을 받아와요 (데이터 아끼기) */
-  card._load=()=>loadCardMedia(card,it);
+  card._load=()=>{ if(card._loaded) return; card._loaded=true; loadCardMedia(card,it); };
   if(io) io.observe(card); else card._load();
 
   card.querySelectorAll('.ctx [data-goto]').forEach(b=>b.onclick=()=>goCard(b.dataset.goto));
@@ -823,7 +942,10 @@ function makeCard(it){
     pushHistory(cc,{choice:cc.choice,notes:cc.notes,against:cc.against,variant:cc.variant});
     choices[it.id]=cc;
     refreshCard(card,it.id);
-    clearTimeout(saveTimer); saveNow(false,`✔ 확정 저장됨 — ${short(it.title||it.id)}`);
+    // 확정하면 그 묶음으로 옮겨요 — 그냥 사라진 것처럼 안 보이게 알림을 띄워요
+    const mv=ZONE_NAME[placeCard(card)];
+    if(mv){ toast(`${mv} 묶음으로 옮겼어요 · 저장 중…`); bumpZone(card); }
+    clearTimeout(saveTimer); saveNow(false, mv ? `✔ 확정 저장됨 → ${mv} 묶음` : `✔ 확정 저장됨 — ${short(it.title||it.id)}`);
   };
   refreshCard(card,it.id);
   return card;
@@ -883,9 +1005,10 @@ async function loadCardMedia(card,it){
 }
 
 /* ── 3단계 저장 ───────────────────────────────────────────────────────
-   1) 자동 임시저장 : 안전망 (끊겨도 안 날아가요)
-   2) 항목 확정     : 카드별 [✔ 이 항목 확정] — 이 항목은 확실히 접수
-   3) 전체 저장/작업 시작 : 하단 바 — 전부 확정하거나, 이 기준으로 작업 지시 */
+   1) ✏️ 임시저장 (자동) : 고르거나 메모를 쓰면 저절로 저장. 안전망일 뿐 — 클로드는 아직 안 읽어요.
+   2) ✔ 확정            : 카드의 [✔ 이 항목 확정] 또는 하단 [💾 전체 저장].
+                          confirmed=true 부터 클로드가 읽어요. ← 사장님께 중요한 선은 여기
+   3) 🚀 작업 시작 (덤)  : 하단 [🚀 작업 시작] — 고른 것 전부 확정 + committed 표시 */
 let saveTimer=null, saving=false, dirtyAgain=false, pendingCommit=false, lastSavedAt=null;
 const short=s=>{ s=String(s||''); return s.length>14 ? s.slice(0,14)+'…' : s; };
 function unsaved(){ return JSON.stringify(choices)!==savedJson; }
@@ -897,7 +1020,7 @@ function updateBar(){
   $('#commitbar').classList.toggle('hide', !items.length);
   $('#btnCommit').disabled = list.length===0;
   const info=$('#barinfo');
-  if(pending) info.innerHTML=`<b>확정 안 한 항목 ${pending}개</b> — 카드의 [✔ 확정] 또는 [💾 전체 저장]`;
+  if(pending) info.innerHTML=`<b>확정 안 한 항목 ${pending}개</b> <span class="golink">보러 가기</span> — 카드의 [✔ 확정] 또는 [💾 전체 저장]`;
   else if(saving) info.textContent='저장 중…';
   else if(unsaved()) info.textContent='저장 대기 중…';
   else info.textContent = lastSavedAt ? `모두 저장됨 · ${hm(lastSavedAt)}` : '모두 저장됨';
@@ -958,6 +1081,7 @@ $('#btnSaveAll').onclick=()=>{
     if(card) refreshCard(card,it.id);
     n++;
   });
+  arrange();                                 // 확정된 카드는 각 묶음으로
   saveNow(false, n?`💾 전체 저장됨 — ${n}개 확정`:'💾 저장됨 — 확정할 항목이 없어요');
 };
 $('#btnCommit').onclick=()=>{ clearTimeout(saveTimer); saveNow(true); };
@@ -1005,8 +1129,9 @@ $('#vPick').onclick=()=>{
   choices[id]=c;
   $('#viewer').classList.remove('show');
   const card=document.querySelector(`#list .card[data-id="${(window.CSS&&CSS.escape)?CSS.escape(id):id}"]`);
-  if(card) refreshCard(card,id);
-  clearTimeout(saveTimer); saveNow(false,`✅ 승인 저장됨 — ${verName(vSel.vid)}`);
+  let mv='';
+  if(card){ refreshCard(card,id); mv=ZONE_NAME[placeCard(card)]||''; if(mv) bumpZone(card); }
+  clearTimeout(saveTimer); saveNow(false,`✅ 승인 저장됨 — ${verName(vSel.vid)}${mv?' → '+mv+' 묶음':''}`);
 };
 $('#vRework').onclick=()=>{
   if(!vItem||!vSel) return;
