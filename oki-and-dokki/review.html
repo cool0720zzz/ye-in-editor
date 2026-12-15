@@ -261,6 +261,44 @@
     font-size:13px;font-weight:800;padding:7px 12px;text-align:center;word-break:keep-all;overflow-wrap:anywhere}
   .barinfo .golink{color:var(--accent);text-decoration:underline;cursor:pointer;white-space:nowrap}
   .barinfo b{cursor:pointer}
+  /* 그림 콘티 — 만화책처럼: 컷 그림 위, 대사·화면·카메라 아래 */
+  .sbbar{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:14px}
+  .sbtitle{font-size:15px;font-weight:800}
+  .sbsub{font-size:12px;font-weight:400;color:var(--dim);white-space:nowrap}
+  .seg{display:flex;gap:6px;margin-top:9px}
+  .seg button{flex:1;font-size:13px;padding:9px 6px;font-weight:700;color:var(--dim)}
+  .seg button.on{background:rgba(122,162,255,.16);border-color:var(--accent);color:var(--tx)}
+  .sbhelp{font-size:12px;color:var(--dim);margin-top:7px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+  .sbview.sboff{display:none}
+  .sbscene{margin-bottom:20px}
+  .sbhead{position:sticky;top:var(--hdr,0px);z-index:5;background:rgba(15,17,21,.95);backdrop-filter:blur(6px);
+    padding:8px 2px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;word-break:keep-all;overflow-wrap:anywhere}
+  .sbhead b{color:#d9bfff;margin-right:4px}
+  .sbmeta{display:block;font-size:12px;color:var(--dim);margin-top:1px}
+  .sbmeta .left{color:var(--warn);font-weight:700}
+  .sbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:14px;align-items:start}
+  .sbgrid>.card{margin-bottom:0}
+  .media.sbpic{aspect-ratio:3/2;min-height:0}
+  .sbpic .thumb{width:100%;height:100%;max-height:none;object-fit:contain}
+  .sbpic.nopic{background:repeating-linear-gradient(135deg,#141821 0 14px,#11141b 14px 28px);border-bottom:1px dashed var(--line)}
+  .sbpic .sbwait{font-size:16px;font-weight:800;color:var(--dim);padding:0}
+  .sbno{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;font-weight:800;
+    padding:2px 8px;border-radius:6px;pointer-events:none}
+  .sbchip{position:absolute;right:8px;top:8px;font-size:12px;font-weight:800;padding:3px 8px;border-radius:6px;
+    background:rgba(0,0,0,.78);pointer-events:none}
+  .sbchip.ch-approve{color:var(--ok)} .sbchip.ch-rework{color:var(--err)} .sbchip.ch-hold{color:var(--warn)}
+  .sbcap{margin-bottom:8px}
+  .sbline{font-size:16.5px;line-height:1.6;font-weight:600;color:var(--tx);word-break:keep-all;overflow-wrap:anywhere}
+  .sbline p{margin:0 0 4px}
+  .sbline .who{color:#d9bfff;font-weight:800}
+  .sbline .nar{color:#c8d3ea;font-style:italic;font-weight:500}
+  .sbline .sfx{color:var(--dim);font-size:14px;font-weight:500}
+  .sbscreen{font-size:14px;color:var(--tx);opacity:.88;margin-top:6px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
+  .sbcam{font-size:12px;color:var(--dim);margin-top:6px;line-height:1.5;overflow-wrap:anywhere}
+  .sbcam b{color:var(--tx);font-weight:700}
+  @media (min-width:1000px){
+    body.sbwide .wrap, body.sbwide .hrow, body.sbwide .tabs, body.sbwide .sum{max-width:1240px}
+  }
   @media (min-width:900px){ .wrap{padding-top:20px} .title{font-size:17px} }
 </style>
 </head>
@@ -589,7 +627,8 @@ function renderProgress(){
 }
 function selectSec(sec){
   curSec=sec; localStorage.setItem('oad_tab',sec);
-  document.querySelectorAll('#list .card, #list .doclist, #list .zone').forEach(c=>c.classList.toggle('hide', c.dataset.sec!==sec));
+  document.querySelectorAll('#list .card, #list .doclist, #list .zone, #list .sbbar, #list .sbview').forEach(c=>c.classList.toggle('hide', c.dataset.sec!==sec));
+  sbLayout();
   const any=items.some(it=>(it.section||'decision')===sec);
   $('#secEmpty').classList.toggle('hide', any);
   renderProgress();
@@ -603,6 +642,9 @@ function refreshCard(card,id){
   badge.className='mystate'+(st?' ms-'+st[0]:'');
   badge.textContent=st?st[1]:'';
   card.querySelector('.ribbon').classList.toggle('hide', !st || st[0]!=='pending');
+  const chip=card.querySelector('.sbchip');
+  if(chip){ chip.className='sbchip'+(c.choice?' ch-'+c.choice:' hide'); chip.textContent=(CH_LABEL[c.choice]||'')+(c.choice&&!c.confirmed?' (확정 전)':''); }
+  if(card.dataset.scene && !building) updateSbHead(card.dataset.sec, card.dataset.scene);
   card.querySelectorAll('.choices button').forEach(x=>x.className = x.dataset.ch===c.choice ? 'sel-'+c.choice : '');
   const btn=card.querySelector('.cardsave .btn-confirm'), hint=card.querySelector('.cardhint');
   const has=!!c.choice;
@@ -633,16 +675,107 @@ function render(){
   io = ('IntersectionObserver' in window) ? new IntersectionObserver(ents=>{
     ents.forEach(en=>{ if(en.isIntersecting){ io.unobserve(en.target); en.target._load&&en.target._load(); } });
   },{rootMargin:'600px 0px'}) : null;
+  // 그림 콘티 카드(sb)는 콘티 순서(order)대로 — 다른 카드의 자리는 그대로
+  const sbSorted=items.filter(isSb).sort((a,b)=>(a.order??0)-(b.order??0));
+  let sbi=0;
+  const ordered=items.map(it=>isSb(it)?sbSorted[sbi++]:it);
   SECTIONS.forEach(([k])=>{
     const dl=docListEl(k); if(dl) list.appendChild(dl);
+    const sbs=sbSorted.filter(it=>(it.section||'decision')===k);
+    if(sbs.length){ list.appendChild(sbBarEl(k,sbs)); list.appendChild(sbViewEl(k,sbs)); }
     ZONES.forEach(z=>list.appendChild(zoneEl(k,z)));
   });
-  items.forEach((it,i)=>{
+  building=true;
+  ordered.forEach((it,i)=>{
     const card=makeCard(it); card.dataset.idx=i;
-    zoneBody(card.dataset.sec, zoneOf(choices[it.id])).appendChild(card);
+    const body=targetBody(card); if(body) body.appendChild(card);
   });
+  building=false;
   updateZones();
   selectSec(curSec);
+}
+
+/* ── 그림 콘티 (만화책 보기) ───────────────────────────────────────────
+   id 가 sb- 인 카드 = 콘티 표의 컷 1개. 장면(group)마다 묶고, 그림 위 · 대사/화면/카메라 아래.
+   보기 2가지 (콘티 탭 위 버튼, 폰에 기억):
+     📖 콘티 순서대로 (기본) — 만화책처럼 처음부터 끝까지. 고른 컷도 제자리, 그림 위 딱지로 표시
+     🗂 남은 것부터          — 다른 카드처럼 자동 정리 묶음으로 (묶음 안에서도 장면 → 컷 순서) */
+let building=false;
+const isSb=it=>!!(it&&it.sb);
+const sbMode=()=>localStorage.getItem('oad_sbmode')==='zones'?'zones':'story';
+const CUT_TYPE={gen:'🎥 움직이는 영상', still:'🖼 그림 확대·이동'};
+function sbSecs(n){ n=Math.round(n*10)/10; return n>=60?`${n}초 (${Math.floor(n/60)}분 ${Math.round(n%60)}초)`:`${n}초`; }
+function sbBarEl(sec,sbs){
+  const n=sbs.length, pic=sbs.filter(it=>it.thumb).length;
+  const el=document.createElement('div'); el.className='sbbar'; el.dataset.sec=sec;
+  el.innerHTML=`<div class="sbtitle">🎬 그림 콘티 · ${n}컷 <span class="sbsub">그림 ${pic}장 · 준비 중 ${n-pic}장</span></div>
+    <div class="seg"><button type="button" data-sbm="story">📖 콘티 순서대로</button><button type="button" data-sbm="zones">🗂 남은 것부터</button></div>
+    <div class="sbhelp"></div>`;
+  el.querySelectorAll('[data-sbm]').forEach(b=>b.onclick=()=>setSbMode(b.dataset.sbm));
+  return el;
+}
+function sbViewEl(sec,sbs){
+  const el=document.createElement('section'); el.className='sbview'; el.dataset.sec=sec;
+  const scenes=[];
+  sbs.forEach(it=>{ const k=it.group||it.sb.scene||''; let s=scenes.find(x=>x.k===k);
+    if(!s){ s={k,title:it.sb.scene_title||''}; scenes.push(s); } if(!s.title&&it.sb.scene_title) s.title=it.sb.scene_title; });
+  el.innerHTML=scenes.map(s=>`<section class="sbscene" data-scene="${esc(s.k)}">
+      <div class="sbhead"><b>🎬 ${esc(s.k)}</b>${esc(s.title)}<span class="sbmeta"></span></div>
+      <div class="sbgrid"></div></section>`).join('');
+  return el;
+}
+function sbGrid(sec,scene){
+  return [...document.querySelectorAll(`#list .sbview[data-sec="${sec}"] .sbscene`)].find(x=>x.dataset.scene===scene)?.querySelector('.sbgrid')||null;
+}
+/* 장면 머리: 컷 수 · 전체 초 · 아직 확정 안 한 컷 */
+function updateSbHead(sec,scene){
+  const sc=[...document.querySelectorAll(`#list .sbview[data-sec="${sec}"] .sbscene`)].find(x=>x.dataset.scene===scene); if(!sc) return;
+  const its=items.filter(it=>isSb(it)&&(it.section||'decision')===sec&&(it.group||it.sb.scene)===scene);
+  const secs=its.reduce((a,it)=>a+(+it.sb.seconds||0),0);
+  const left=its.filter(it=>!(choices[it.id]||{}).confirmed).length, pic=its.filter(it=>it.thumb).length;
+  sc.querySelector('.sbmeta').innerHTML=`${its.length}컷 · ${esc(sbSecs(secs))} · 그림 ${pic}/${its.length}`
+    + (left?` · <span class="left">남은 ${left}컷</span>`:' · ✔ 다 골랐어요');
+}
+function sbLayout(){
+  const has=!!document.querySelector(`#list .sbbar[data-sec="${curSec}"]`), m=sbMode();
+  document.body.classList.toggle('sbwide', has && m==='story');
+  document.querySelectorAll('#list .sbbar').forEach(b=>{
+    b.querySelectorAll('[data-sbm]').forEach(x=>x.classList.toggle('on', x.dataset.sbm===m));
+    b.querySelector('.sbhelp').textContent = m==='story'
+      ? '만화책처럼 처음부터 읽어요. 고른 컷도 제자리에 있고, 그림 위 딱지로 보여요.'
+      : '안 본 컷이 위로 와요. 확정한 컷은 아래 묶음으로 접혀요 (묶음 안에서도 장면 순서).';
+  });
+  document.querySelectorAll('#list .sbview').forEach(v=>v.classList.toggle('sboff', m!=='story'));
+  const h=(document.querySelector('header')||{}).offsetHeight||0;
+  document.documentElement.style.setProperty('--hdr', h+'px');
+}
+function setSbMode(m){
+  localStorage.setItem('oad_sbmode', m);
+  arrange(); sbLayout();
+  const bar=document.querySelector(`#list .sbbar[data-sec="${curSec}"]`);
+  if(bar){ bar.scrollIntoView({block:'start'}); window.scrollBy(0,-((document.querySelector('header')||{}).offsetHeight||0)-8); }
+}
+function sbLineHtml(line){
+  return String(line||'').split(/\s+\/\s+/).filter(Boolean).map(part=>{
+    const m=part.match(/^([^:：]{1,16})[:：]\s*(.*)$/);
+    if(!m) return `<p>${esc(part)}</p>`;
+    const who=m[1].trim();
+    const cls=/^(내레이션|해설)/.test(who)?'nar':/^(효과음|소리|음악)/.test(who)?'sfx':'';
+    return cls==='nar' ? `<p class="nar">📖 ${esc(m[2])}</p>`
+      : cls==='sfx' ? `<p class="sfx">🔊 ${esc(who)}: ${esc(m[2])}</p>`
+      : `<p><span class="who">${esc(who)}</span> ${esc(m[2])}</p>`;
+  }).join('');
+}
+function sbCapHtml(it){
+  const b=it.sb||{};
+  const cam=[b.camera, b.framing].filter(Boolean).map(esc).join(' · ');
+  const tags=[CUT_TYPE[b.cut_type]||b.cut_type, b.segment&&b.segment!=='—'?'구간 '+b.segment:'', b.characters&&b.characters!=='없음'?b.characters:'']
+    .filter(Boolean).map(esc).join(' · ');
+  return `<div class="sbcap">
+      ${b.line?`<div class="sbline">${sbLineHtml(b.line)}</div>`:''}
+      ${b.screen?`<div class="sbscreen">🖼 ${esc(b.screen)}</div>`:''}
+      <div class="sbcam">${b.seconds!=null?`<b>⏱ ${esc(b.seconds)}초</b>`:''}${cam?' · 🎥 '+cam:''}${tags?'<br>'+tags:''}</div>
+    </div>`;
 }
 
 /* ── 자동 정리 묶음 ───────────────────────────────────────────────────
@@ -673,18 +806,24 @@ function zoneEl(sec,z){
   return el;
 }
 function zoneBody(sec,k){ return document.querySelector(`#list .zone[data-sec="${sec}"][data-zone="${k}"] .zbody`); }
+/* 카드가 있어야 할 곳 — 콘티 순서대로 보기면 그림 콘티 카드는 장면 칸, 아니면 자동 정리 묶음 */
+function targetBody(card){
+  if(card.dataset.scene && sbMode()==='story'){ const g=sbGrid(card.dataset.sec, card.dataset.scene); if(g) return g; }
+  return zoneBody(card.dataset.sec, zoneOf(choices[card.dataset.id]));
+}
 function updateZones(){
   document.querySelectorAll('#list .zone').forEach(z=>{
     const n=z.querySelectorAll('.zbody > .card').length;
     z.querySelector('.zn').textContent=n;
     z.classList.toggle('zempty', !n);
   });
+  document.querySelectorAll('#list .sbscene').forEach(sc=>updateSbHead(sc.closest('.sbview').dataset.sec, sc.dataset.scene));
 }
 /* 카드 1장을 지금 상태에 맞는 묶음으로 (manifest 순서 유지). 옮겼으면 새 묶음 이름을 돌려줘요 */
 function placeCard(card){
-  const k=zoneOf(choices[card.dataset.id]);
-  const body=zoneBody(card.dataset.sec,k); if(!body) return null;
+  const body=targetBody(card); if(!body) return null;
   if(card.parentElement===body) return null;
+  const k=body.closest('.zone')?zoneOf(choices[card.dataset.id]):null;
   const idx=+card.dataset.idx;
   const after=[...body.children].find(x=>+x.dataset.idx>idx);
   body.insertBefore(card, after||null);
@@ -694,8 +833,8 @@ function placeCard(card){
 /* 전체 정리 — [💾 전체 저장] 뒤에 */
 function arrange(){
   [...document.querySelectorAll('#list .card')].sort((a,b)=>a.dataset.idx-b.dataset.idx).forEach(cd=>{
-    const body=zoneBody(cd.dataset.sec, zoneOf(choices[cd.dataset.id]));
-    if(body) body.appendChild(cd);
+    const body=targetBody(cd);
+    if(body) body.appendChild(cd);             // 순서대로 다시 붙여서 묶음 안 순서 유지
   });
   updateZones();
 }
@@ -865,7 +1004,15 @@ function makeCard(it){
   const ctx=ctxHtml(it);
   const card=document.createElement('div'); card.className='card';
   card.dataset.sec=it.section||'decision'; card.dataset.id=it.id;
-  const mediaHtml = type==='doc' ? ''
+  const sb=isSb(it);
+  if(sb){ card.dataset.scene=it.group||it.sb.scene||''; card.classList.add('sbcard'); }
+  const cutNo=sb?(String(it.sb.cut||'').match(/_(c\d+)$/)||[])[1]||it.sb.cut||'':'';
+  const mediaHtml = sb
+    ? `<div class="media sbpic${it.thumb?'':' nopic'}">${it.thumb?'<span class="ph">불러오는 중…</span>':'<span class="ph sbwait">🎨 그림 준비 중</span>'}
+         <img class="thumb hide" alt="">
+         ${cutNo?`<span class="sbno">${esc(cutNo)}</span>`:''}<span class="sbchip hide"></span>
+       </div>`
+    : type==='doc' ? ''
     : `<div class="media"><span class="ph">불러오는 중…</span>
          <img class="thumb hide" alt="">
          ${type==='video'&&it.media?'<button class="play">▶ 미리보기 재생</button>':''}
@@ -880,9 +1027,9 @@ function makeCard(it){
     <div class="ribbon hide">✏️ 임시저장 · 확정 전 — 클로드가 아직 못 봐요</div>
     ${mediaHtml}
     <div class="body">
-      ${ctx || (it.group?`<div class="group">${esc(it.group)}</div>`:'')}
+      ${sb ? sbCapHtml(it) : ctx || (it.group?`<div class="group">${esc(it.group)}</div>`:'')}
       <div class="row1">
-        <span class="badge ${bg[0]}">${bg[1]}</span>
+        <span class="badge ${sb?'b-doc':bg[0]}">${sb?'컷':bg[1]}</span>
         <span class="title">${esc(it.title||it.id)}</span>
         <span class="rev">r${esc(curVer(it))}</span>
         ${type!=='doc'&&vars.length?`<span class="pill">🖼 ${vars.length+1}판</span>`:''}
@@ -976,7 +1123,7 @@ async function loadCardMedia(card,it){
       return;
     }
     const img=card.querySelector('.thumb'), ph=card.querySelector('.ph');
-    if(!it.thumb){ ph.textContent= type==='video' ? '포스터 없음' : '미리보기 없음'; }
+    if(!it.thumb){ ph.textContent= isSb(it) ? '🎨 그림 준비 중' : type==='video' ? '포스터 없음' : '미리보기 없음'; }
     else{
       img.src=await ghBlobUrl(it.thumb,v); img.classList.remove('hide'); ph.classList.add('hide');
       img.onclick=()=>openViewer(it);
